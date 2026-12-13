@@ -1,0 +1,37 @@
+[project]
+name = "andruha-link-preview-service"
+version = "0.1.0"
+description = "Private link metadata and cover extraction"
+requires-python = ">=3.14,<4.0"
+dependencies = [
+  "fastapi>=0.141.1,<0.142",
+  "h11>=0.16,<0.17",
+  "pillow>=12.3,<13",
+  "pydantic>=2.13.4,<3",
+  "uvicorn>=0.52.3,<0.53",
+]
+
+[dependency-groups]
+dev = [
+  "httpx2>=2.10,<3",
+  "pytest>=9.1,<10",
+  "pytest-asyncio>=1.4,<2",
+  "ruff>=0.16.3,<0.17",
+  "ty>=0.0.80,<0.0.81",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = ["--strict-config", "--strict-markers"]
+
+[tool.ruff]
+target-version = "py314"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "SIM", "UP", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ty.src]
+include = ["src"]
