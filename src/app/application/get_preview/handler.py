@@ -24,13 +24,14 @@ class GetPreviewHandler:
     async def __call__(self, query: GetPreviewQuery) -> PreviewResult:
         try:
             source = PageAddress.parse(query.url)
-            document = await self._pages.publication(source)
-            if isinstance(document, ImageContent):
+            publication = await self._pages.publication(source)
+            content = publication.content
+            if isinstance(content, ImageContent):
                 card = Preview.create(source, source.host, "").with_cover(
-                    await self._covers.encode(document.data)
+                    await self._covers.encode(content.data)
                 )
             else:
-                card = await self._from_page(source, document)
+                card = await self._from_page(source, publication.address, content)
         except (RejectedAddress, InvalidPreview) as error:
             raise PreviewRejected() from error
         return PreviewResult(
@@ -43,14 +44,16 @@ class GetPreviewHandler:
             card.embedded,
         )
 
-    async def _from_page(self, source: PageAddress, document: bytes) -> Preview:
+    async def _from_page(
+        self, source: PageAddress, base: PageAddress, document: bytes
+    ) -> Preview:
         fields = self._metadata.extract(document)
         card = Preview.create(
             source, fields.title or source.host, fields.description
-        ).with_media(fields.publisher, fields.sources)
+        ).with_media(fields.publisher, fields.sources, base)
         if fields.image:
             try:
-                image = await self._pages.image(source.resolve_reference(fields.image))
+                image = await self._pages.image(base.resolve_reference(fields.image))
                 card = card.with_cover(await self._covers.encode(image))
             except RejectedAddress, SourceUnavailable, InvalidPreview:
                 # Сбой необязательного изображения не отменяет готовую карточку.

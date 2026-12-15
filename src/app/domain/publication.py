@@ -104,9 +104,9 @@ class VideoSource:
     media_type: str | None
     stream_only: bool = False
 
-    def resolve(self, source: PageAddress) -> tuple[PageAddress, bool]:
-        target = source.resolve_reference(self.reference)
-        if not target.same_site(source):
+    def resolve(self, base: PageAddress, site: PageAddress) -> tuple[PageAddress, bool]:
+        target = base.resolve_reference(self.reference)
+        if not target.same_site(site):
             raise RejectedAddress()
         mime = (self.media_type or "").partition(";")[0].strip().lower()
         if mime in {"video/mp4", "video/webm", "video/ogg"} or urlsplit(
@@ -164,13 +164,16 @@ class Preview:
         return replace(self, cover=cover)
 
     def with_media(
-        self, publisher: str | None, sources: tuple[VideoSource, ...]
+        self,
+        publisher: str | None,
+        sources: tuple[VideoSource, ...],
+        base: PageAddress | None = None,
     ) -> Self:
         """Прямое видео имеет приоритет над внешним проигрывателем."""
         card = replace(self, publisher=_plain(publisher or "", 80) or None)
         for source in sources:
             try:
-                target, embedded = source.resolve(self.source)
+                target, embedded = source.resolve(base or self.source, self.source)
             except RejectedAddress:
                 continue
             if not embedded:

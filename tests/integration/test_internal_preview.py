@@ -4,16 +4,18 @@ import pytest
 
 @pytest.mark.asyncio
 async def test_internal_preview_resolves_metadata_without_fetching_private_covers():
+    from app.application.ports import Publication
     from app.bootstrap import create_app
     from app.domain.publication import PageAddress, RejectedAddress
 
     class Pages:
-        async def publication(self, source: PageAddress) -> bytes:
+        async def publication(self, source: PageAddress) -> Publication:
             assert source.value == "https://example.org/guide"
-            return (
+            return Publication(
+                source,
                 b'<title>Fallback</title><meta property="og:title" content="A &amp; B">'
                 b'<meta name="description" content="Part 1">'
-                b'<meta property="og:image" content="https://127.0.0.1/p.png">'
+                b'<meta property="og:image" content="https://127.0.0.1/p.png">',
             )
 
         async def image(self, source: PageAddress) -> bytes:

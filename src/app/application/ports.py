@@ -22,8 +22,14 @@ class ImageContent:
     data: bytes
 
 
+@dataclass(frozen=True, slots=True)
+class Publication:
+    address: PageAddress
+    content: bytes | ImageContent
+
+
 class PageReader(Protocol):
-    async def publication(self, source: PageAddress) -> bytes | ImageContent: ...
+    async def publication(self, source: PageAddress) -> Publication: ...
 
     async def image(self, source: PageAddress) -> bytes: ...
 
