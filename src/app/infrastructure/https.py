@@ -13,7 +13,7 @@ from app.domain.publication import PageAddress, RejectedAddress
 
 HTML = frozenset({b"text/html", b"application/xhtml+xml"})
 IMAGES = frozenset({b"image/jpeg", b"image/png", b"image/webp", b"image/gif"})
-HTML_LIMIT = 512 * 1024
+HTML_LIMIT = 2 * 1024 * 1024
 IMAGE_LIMIT = 2 * 1024 * 1024
 
 

@@ -40,6 +40,44 @@ async def test_https_pins_resolution_and_rejects_redirects() -> None:
 
 
 @pytest.mark.asyncio
+async def test_large_head_still_yields_cover_and_embedded_video() -> None:
+    body = (
+        b"<!doctype html><html><head><script>"
+        + b"x" * (800 * 1024)
+        + b'</script><meta property="og:title" content="Big page">'
+        b'<meta property="og:image" content="https://example.org/cover.png">'
+        b'<meta property="og:video:url" content="https://example.org/embed/1">'
+        b'<meta property="og:video:type" content="text/html">'
+        b"</head><body></body></html>"
+    )
+    page = asyncio.StreamReader()
+    page.feed_data(b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n" + body)
+    page.feed_eof()
+    buf = BytesIO()
+    Image.new("RGB", (320, 180), "red").save(buf, "PNG")
+    image = asyncio.StreamReader()
+    image.feed_data(
+        b"HTTP/1.1 200 OK\r\nContent-Type: image/png\r\n\r\n" + buf.getvalue()
+    )
+    image.feed_eof()
+    writer = Mock(drain=AsyncMock(), wait_closed=AsyncMock())
+    handler = GetPreviewHandler(HttpsPages(), OpenGraph(), WebpCover())
+    with (
+        patch.object(asyncio.get_running_loop(), "getaddrinfo") as resolve,
+        patch(
+            "asyncio.open_connection",
+            side_effect=[(page, writer), (image, writer)],
+        ),
+    ):
+        resolve.return_value = [(2, 1, 6, "", ("1.1.1.1", 443))]
+        card = await handler(GetPreviewQuery("https://example.org/watch?v=1"))
+    assert card.title == "Big page"
+    assert card.player == "https://example.org/embed/1"
+    assert card.embedded is True
+    assert card.cover is not None
+
+
+@pytest.mark.asyncio
 async def test_image_link_without_extension_returns_one_resized_cover() -> None:
     buf = BytesIO()
     Image.new("RGB", (850, 1700), "blue").save(buf, "PNG")
