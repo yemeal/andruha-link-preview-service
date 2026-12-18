@@ -1,0 +1,51 @@
+name: CI
+on:
+  pull_request:
+    branches: [dev, prod, main]
+  push:
+    branches: [dev, prod, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITLEAKS_ENABLE_COMMENTS: 'false'
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false'
+  quality:
+    name: Quality and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - run: python -m pip install uv==0.12.17
+      - run: uv run --locked ruff check .
+      - run: uv run --locked ruff format --check .
+      - run: uv run --locked ty check
+      - run: uv run --locked pytest
+      - run: docker build -t link-preview-ci .
+      - name: Verify runtime imports
+        run: docker run --rm --entrypoint python link-preview-ci -c 'from app.bootstrap import build_app; import ssl; ssl.create_default_context()'
+      - uses: aquasecurity/setup-trivy@v0.3.1
+        with:
+          version: latest
+      - name: Check runtime image vulnerabilities and embedded secrets
+        run: |
+          trivy image --image-src docker --scanners vuln --pkg-types os,library --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 link-preview-ci
+          trivy image --image-src docker --scanners secret --exit-code 1 link-preview-ci
